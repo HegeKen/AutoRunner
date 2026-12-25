@@ -16,7 +16,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
  *
  * 校准层是一个常驻、完全透明的全屏窗口：它把每个手柄按键铺在真实游戏画面之上，
  * 供用户拖动就位。悬浮球及其长按菜单位于 Compose 内容*内部*（见
- * [com.autorunner.ui.overlay.GamepadCalibrationPanel]），因此本宿主无需自行
+ * [cn.helilab.autorunner.ui.overlay.GamepadCalibrationPanel]），因此本宿主无需自行
  * 调整窗口大小或位置。
  *
  * 窗口保留 `FLAG_LAYOUT_IN_SCREEN` 并在显示 cutout 区域内布局，因此 Compose
@@ -92,7 +92,7 @@ class GamepadCalibrationWindowHost(
     fun remove() {
         val view = composeView ?: return
         composeView = null
-        runCatching { windowManager?.removeViewImmediate(view) }
+        runCatching { windowManager?.removeViewImmediate(view) }.onFailure { }
         lifecycleOwner?.onDestroy()
         lifecycleOwner = null
     }

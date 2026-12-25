@@ -3,7 +3,7 @@ package cn.helilab.autorunner.notification
 import android.graphics.Color
 import android.service.notification.StatusBarNotification
 import android.app.Notification
-import com.autorunner.core.notification.FocusPayloadParser
+import cn.helilab.autorunner.core.notification.FocusPayloadParser
 
 /**
  * 黑屏挂机上展示的一条焦点通知 / 超级岛状态。

@@ -93,14 +93,19 @@ App 往**自己的私有目录**写命令文件：`/data/data/cn.helilab.autorun
 每行一条命令：
 
 ```
-tap 540 1200
-long 540 1200 800
-swipe 200 1800 1000 400 300
+tap 540 1200 [序号]
+long 540 1200 800 [序号]
+swipe 200 1800 1000 400 300 [序号]
 key KEYCODE_BACK
 text hello
+ping
 a11y
 perms
 ```
+
+坐标命令可带一个单调递增的**序号**：守护进程执行完把序号写回
+`files/root_input.ack`，App 据此确认注入真正结束（黑屏挂机期间据此恢复暂停 /
+退出按钮的触摸）。不带序号的旧格式仍然兼容。`ping` 用于探测守护进程是否支持回执。
 
 建议 App 侧实现一个 `InputBackend`：检测到 `/data/local/tmp/autorunner_root/mode` 存在且
 无障碍未连接时，走该文件投递手势；否则仍用无障碍 `dispatchGesture`。

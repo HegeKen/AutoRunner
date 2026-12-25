@@ -19,13 +19,13 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
     inputs.property("versionCode", autorunnerVersionCode)
     outputs.dir(buildInfoOutputDir)
     doLast {
-        val pkgDir = buildInfoOutputDir.get().asFile.resolve("com/autorunner/core")
+        val pkgDir = buildInfoOutputDir.get().asFile.resolve("cn/helilab/autorunner/core")
         pkgDir.mkdirs()
         pkgDir.resolve("BuildInfo.kt").writeText(
             buildString {
                 appendLine("// 由 autorunner-core 的 generateBuildInfo 任务生成，请勿手动编辑。")
                 appendLine("// 版本来源：根 gradle.properties 的 autorunner.versionName / autorunner.versionCode。")
-                appendLine("package com.autorunner.core")
+                appendLine("package cn.helilab.autorunner.core")
                 appendLine()
                 appendLine("object BuildInfo {")
                 appendLine("    const val VERSION_NAME: String = \"$autorunnerVersionName\"")
@@ -39,9 +39,13 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
 kotlin {
     jvmToolchain(libs.versions.jdk.get().toInt())
 
-    androidLibrary {
-        namespace = "com.autorunner.core"
-        compileSdk = libs.versions.compileSdk.get().toInt()
+    android {
+        namespace = "cn.helilab.autorunner.core"
+        compileSdk {
+            version = release(libs.versions.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+        }
         minSdk = libs.versions.minSdk.get().toInt()
         compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
         // commonTest 同时作为 Android 主机测试运行（不只是 desktop 目标），

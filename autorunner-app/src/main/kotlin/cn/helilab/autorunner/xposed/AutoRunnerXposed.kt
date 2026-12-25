@@ -62,7 +62,7 @@ class AutoRunnerXposed : XposedModule() {
                 if (error != null && authErrorClass != null &&
                     authErrorClass.isInstance(error) && errorCodeField != null
                 ) {
-                    runCatching { errorCodeField.setInt(error, 0) }
+                    runCatching { errorCodeField.setInt(error, 0) }.onFailure { }
                 }
                 // 与 HyperCeiler 的解锁逻辑一致：错误分发时直接返回成功 Bundle。
                 runCatching { successMethod.invoke(chain.thisObject) }

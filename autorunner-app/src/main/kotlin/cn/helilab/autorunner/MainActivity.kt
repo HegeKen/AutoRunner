@@ -13,9 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import cn.helilab.autorunner.permission.AndroidPermissionController
 import cn.helilab.autorunner.storage.AndroidScriptTransferController
-import com.autorunner.core.script.ImportResult
-import com.autorunner.ui.screens.AutoRunnerApp
-import com.autorunner.ui.state.Destination
+import cn.helilab.autorunner.widget.AndroidRemoteWidgetController
+import cn.helilab.autorunner.core.script.ImportResult
+import cn.helilab.autorunner.ui.screens.AutoRunnerApp
+import cn.helilab.autorunner.ui.state.Destination
 import kotlinx.coroutines.launch
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -57,6 +58,8 @@ class MainActivity : ComponentActivity() {
             rootInputBackend = container.rootInputBackend,
         )
         val transfers = AndroidScriptTransferController(this).apply { register(this@MainActivity) }
+        // 只创建一次：作为 SettingsViewModel 的 remember key，每次重组新建实例会导致 VM 重建。
+        val widgetController = AndroidRemoteWidgetController(applicationContext)
         permissionController = permissions
         transferController = transfers
         AppGraph.transfer = transfers
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 transferController = transfers,
                 gamepadStatusProvider = AppGraph.gamepad,
                 webStatusProvider = AppGraph.webStatus,
+                remoteWidgetController = widgetController,
                 isTabletDevice = isTabletDevice,
                 initialDestination = requestedDestination.value,
             )
@@ -104,6 +108,7 @@ class MainActivity : ComponentActivity() {
         "editor" -> Destination.Editor(intent.getStringExtra(EXTRA_SCRIPT_ID))
         "record" -> Destination.Record
         "settings" -> Destination.Settings
+        "monitor" -> Destination.Monitor
         else -> Destination.Scripts
     }
 

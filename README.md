@@ -64,6 +64,16 @@ AutoRunner/
 │   ├── screens            脚本列表 / 编辑器 / 组合运行 / 录制 / 设置 / 应用外壳
 │   ├── viewmodel          平台无关 ViewModel（StateFlow）
 │   └── commonTest         33 个测试（ViewModel + 组件规则）
+├── autorunner-remote/     设备监控共享数据层（快照解析 + 只读 HTTP 拉取，无 UI）
+│   ├── commonMain         状态快照 / 轮次 / 时长格式化、状态页 URL 规则
+│   ├── androidMain        HttpURLConnection（Android）
+│   ├── desktopMain        HttpURLConnection（JVM）
+│   └── macosMain          NSURLSession（Kotlin/Native）
+├── autorunner-monitor/    Windows 设备监控小软件（Compose Desktop / JVM）
+│   ├── commonMain         置顶极简卡片 UI（与 macOS 原生版共用）、地址配置
+│   └── desktopMain        AWT 窗口外壳、`~/.autorunner/monitor.properties`
+├── autorunner-monitor-macos/  macOS 设备监控小软件（Compose for macOS / Kotlin/Native）
+│   └── macosMain          NSWindow 无边框透明卡片、`NSUserDefaults`
 ├── autorunner-app/        Android 应用（com.android.application），
 │   │                      同时内置 LSPosed 超级岛解锁模块（manifest meta-data +
 │   │                      META-INF/xposed/*，与主 App 共用同一个 APK）
@@ -72,8 +82,8 @@ AutoRunner/
 root-module/               Magisk / KernelSU 模块（开机自动授权 / 注入守护进程 / 超级岛标记）
 ```
 
-依赖方向：`app → ui → core`，`app → gamepad → core`。`autorunner-ui` 不依赖 gamepad，
-手柄能力通过 `GamepadStatusProvider` / `GamepadGateway` 接口在 app 层注入。
+依赖方向：`app → ui → core`，`app → gamepad → core`，`monitor → remote`，`monitor-macos → monitor → remote`。
+`autorunner-ui` 不依赖 gamepad，手柄能力通过 `GamepadStatusProvider` / `GamepadGateway` 接口在 app 层注入。
 
 ---
 
@@ -105,6 +115,14 @@ root-module/               Magisk / KernelSU 模块（开机自动授权 / 注�
 # 生成 release APK
 ./gradlew :autorunner-app:assembleRelease
 # 产物：autorunner-app/build/outputs/apk/release/autorunner-app-release-unsigned.apk
+
+# 生成 Mac / Windows 小软件（详见下文「Mac / Windows 设备监控小软件」）
+./gradlew :autorunner-monitor-macos:runReleaseExecutableMacosArm64   # macOS 原生版开发运行
+./gradlew :autorunner-monitor-macos:packageDmgNativeReleaseMacosArm64 # macOS 安装包（Apple Silicon）
+./gradlew :autorunner-monitor:run                # Windows JVM 版开发运行
+./gradlew :autorunner-monitor:packageMsi         # Windows 安装包
+# 产物：autorunner-monitor-macos/build/compose/binaries/main/dmg/
+#       autorunner-monitor/build/compose/binaries/main/msi/
 ```
 
 > release 构建默认未配置签名（见 `autorunner-app/build.gradle.kts` 的 `signingConfigs`，其中只声明了 `debug`），
@@ -117,6 +135,52 @@ sdk.dir=/path/to/Android/sdk
 ```
 
 更多环境细节（含沙箱 / CI 下的 `GRADLE_USER_HOME` 处理）见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+
+### Mac / Windows 设备监控小软件
+
+两个平台各有一个独立小软件，共用同一份卡片 UI（[MonitorCard.kt](autorunner-monitor/src/commonMain/kotlin/com/autorunner/monitor/MonitorCard.kt)）
+与无 UI 的数据层 `autorunner-remote`：无边框、透明、始终置顶的极简卡片，用来实时查看
+另一台设备的运行状态（状态、脚本与轮次、已运行时长）。
+
+* **macOS**：`autorunner-monitor-macos`，Compose for macOS + Kotlin/Native，直接编译出原生
+  可执行文件（开启 `smallBinary`），Dmg 只有十几 MB，不再附带 JVM 运行时；
+* **Windows**：`autorunner-monitor`，Compose Desktop（JVM）+ jpackage，打包 Msi。
+
+```bash
+# macOS 原生版（仅 Apple Silicon）
+./gradlew :autorunner-monitor-macos:runReleaseExecutableMacosArm64   # 开发运行
+./gradlew :autorunner-monitor-macos:packageDmgNativeReleaseMacosArm64 # 产物：autorunner-monitor-macos/build/compose/binaries/main/dmg/
+
+# Windows JVM 版
+./gradlew :autorunner-monitor:run                 # 开发运行（macOS 上也能跑，用于调试）
+./gradlew :autorunner-monitor:packageMsi          # 产物：autorunner-monitor/build/compose/binaries/main/msi/
+```
+
+* **只能在对应系统上打包**：`packageDmgNativeReleaseMacosArm64` 需在 macOS 上执行，
+  `packageMsi` 需在 Windows 上执行；两者都要求 JDK 21（与 Android 构建一致），
+  macOS 原生版还需要 Kotlin/Native 工具链（首次构建自动下载）。
+* **安装包信息**：`packageName` / `packageVersion` 分别在
+  [autorunner-monitor-macos/build.gradle.kts](autorunner-monitor-macos/build.gradle.kts) 的
+  `nativeApplication` 与 [autorunner-monitor/build.gradle.kts](autorunner-monitor/build.gradle.kts)
+  的 `nativeDistributions` 中，与应用版本 `autorunner.versionName` 相互独立，发布小软件时单独修改。
+
+使用步骤：
+
+1. 在作为被监控端的手机上打开「设置 → 网页状态页」，开启状态页并记下访问地址（默认端口 `8720`）；
+2. 启动小软件，点右上角「设置」，填入 IP 与端口后点「连接」；
+   也可以在启动时直接指定：`--host=192.168.1.5 --port=8720`；
+3. 目标地址下次启动自动恢复：Windows 存在 `~/.autorunner/monitor.properties`，macOS 存在
+   App 的 `NSUserDefaults`；
+4. 卡片顶栏可拖动，右上角「设置」可随时改地址；macOS 顶栏左侧是红黄绿控制按钮（关闭 / 最小化 / 缩放），Windows 用右上角「✕」退出。
+
+> 两台设备需在同一局域网，且被监控端保持 App 进程运行（网页状态页随 App 进程启停）。
+> macOS 15 起访问另一台设备需要「本地网络」权限：首次连接时在弹窗里允许，
+> 或到「系统设置 → 隐私与安全性 → 本地网络」打开 AutoRunner Monitor 的开关。
+> 打包脚本会先用 `codesign --force --sign - --identifier cn.helilab.autorunner.monitor` 重新签名——
+> Compose 默认的 linker-signed 产物（`Identifier` 是可执行文件名、`Info.plist` 未绑定）
+> 无法与这条授权对应，局域网请求会被系统直接判成断网。
+> Android 端还可以在「设备监控」分组打开「桌面小部件」，把同样的信息固定到桌面，
+> 见 [CHANGELOG.md](CHANGELOG.md)。
 
 ### 首次使用
 

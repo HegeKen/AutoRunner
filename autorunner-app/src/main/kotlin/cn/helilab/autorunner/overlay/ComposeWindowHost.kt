@@ -24,8 +24,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import com.autorunner.core.platform.DockEdge
-import com.autorunner.ui.theme.Dimens
+import cn.helilab.autorunner.core.platform.DockEdge
+import cn.helilab.autorunner.ui.theme.Dimens
 
 /**
  * 把 Jetpack Compose 接入 `WindowManager` 悬浮窗的桥梁。
@@ -198,14 +198,14 @@ class ComposeWindowHost(
         }
         if (flags == params.flags) return
         params.flags = flags
-        runCatching { windowManager?.updateViewLayout(view, params) }
+        runCatching { windowManager?.updateViewLayout(view, params) }.onFailure { }
     }
 
     /** 移除窗口并释放 Compose 属主。 */
     fun remove() {
         val view = composeView ?: return
         composeView = null
-        runCatching { windowManager?.removeViewImmediate(view) }
+        runCatching { windowManager?.removeViewImmediate(view) }.onFailure { }
         lifecycleOwner?.onDestroy()
         lifecycleOwner = null
         layoutParams = null
@@ -226,7 +226,7 @@ class ComposeWindowHost(
             runCatching {
                 windowManager?.removeViewImmediate(view)
                 windowManager?.addView(view, params)
-            }
+            }.onFailure { }
         }
     }
 
@@ -283,7 +283,7 @@ class ComposeWindowHost(
         }
         params.x = placement.x
         params.y = placement.y
-        runCatching { windowManager?.updateViewLayout(composeView, params) }
+        runCatching { windowManager?.updateViewLayout(composeView, params) }.onFailure { }
     }
 
     /** 按球的横向中心判定它落在左半屏还是右半屏；仅用于决定菜单展开方向。 */

@@ -27,10 +27,10 @@ import cn.helilab.autorunner.notification.IdleMediaMonitor
 import cn.helilab.autorunner.notification.IdleMediaState
 import cn.helilab.autorunner.notification.IdleNotification
 import cn.helilab.autorunner.notification.IdleNotificationFeed
-import com.autorunner.core.execution.ComboProgress
-import com.autorunner.core.model.ComboSlotRole
-import com.autorunner.core.model.ExecutionProgress
-import com.autorunner.core.model.ExecutionState
+import cn.helilab.autorunner.core.execution.ComboProgress
+import cn.helilab.autorunner.core.model.ComboSlotRole
+import cn.helilab.autorunner.core.model.ExecutionProgress
+import cn.helilab.autorunner.core.model.ExecutionState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -87,7 +87,7 @@ class IdleScreenOverlay(
     /** 通过「通知使用权」读取媒体会话的监听器。 */
     private var mediaMonitor: IdleMediaMonitor? = null
 
-    /** 当前是否处于脚本注入期间：媒体按钮窗口需要让出触摸。 */
+    /** 当前是否处于脚本注入期间：媒体 / 任务按钮窗口需要让出触摸。 */
     private var injectionPassthrough = false
 
     /** 注册到 [IdleInjectionPassthrough] 的回调；收起时按身份撤销。 */
@@ -221,7 +221,7 @@ class IdleScreenOverlay(
         }
         focusObserver = null
         if (current != null) {
-            runCatching { windowManager?.removeViewImmediate(current) }
+            runCatching { windowManager?.removeViewImmediate(current) }.onFailure { }
         }
     }
 
@@ -295,9 +295,10 @@ class IdleScreenOverlay(
  * （约 18dp/s），既能看清提示，又不会因为移动过快分散注意力。
  *
  * 面板内部从上到下依次是：标题 + **右上角电量 / 充电标识**、**当前时间
- * （每秒刷新）**、操作提示；有音乐播放时追加媒体标题 / 歌手（超长时在固定
- * 宽度内跑马灯滚动）与一行按钮占位。按钮本身由 [IdleMediaControlWindow]
- * 单独绘制，这里只负责计算并上报它该出现的位置。
+ * （每秒刷新）**、**暂停 / 退出按钮行**（两个按钮分列左右，操作提示居中放在
+ * 两者之间）、焦点通知（超级岛）状态、媒体标题 / 歌手（超长时在固定宽度内
+ * 跑马灯滚动）与一行按钮占位。按钮本身由 [IdleMediaControlWindow] /
+ * [IdleTaskControlWindow] 单独绘制，这里只负责计算并上报它们该出现的位置。
  *
  * 执行期间，时钟行两侧还会显示 AutoRunner 的执行进度圆环：组合运行在左右
  * 各显示一个 A / B 圆环，单脚本只在右侧（电量下方）显示一个百分比圆环。
@@ -624,7 +625,9 @@ private class DvdHintView(
     /** 圆环下方两个任务按钮的位置：左暂停 / 继续，右退出熄屏。 */
     fun taskBounds(): IdleTaskBounds? {
         if (frameWidth <= 0f || posX < 0f || posY < 0f) return null
-        val top = posY + framePadding + headerHeight() + gap + clockRowHeight() + gap
+        val rowTop = posY + framePadding + headerHeight() + gap + clockRowHeight() + gap
+        // 提示文字放在两个按钮之间，按钮在这一行内垂直居中。
+        val top = rowTop + (taskRowHeight() - taskButtonSize) / 2f
         val left = posX + framePadding
         val right = left + contentWidth - taskButtonSize
         return IdleTaskBounds(
@@ -649,18 +652,14 @@ private class DvdHintView(
         if (rings.isNotEmpty()) drawRings(canvas, cursor)
         cursor += clockRowHeight() + gap
 
-        // 圆环下方留给「暂停 / 退出」两个按钮，由独立可触摸窗口绘制。
+        // 圆环下方一行：「暂停 / 退出」两个按钮由独立可触摸窗口绘制在左右两端，
+        // 两枚按钮之间居中放操作提示。
+        drawTaskHints(canvas, cursor)
         cursor += taskRowHeight() + gap
 
         if (focusState.isNotEmpty()) {
             cursor = drawFocusBlock(canvas, cursor)
             cursor += gap
-        }
-
-        subtitleLines.forEachIndexed { index, line ->
-            drawCentered(canvas, line, subtitlePaint, cursor)
-            cursor += lineHeight(subtitlePaint)
-            if (index != subtitleLines.lastIndex) cursor += lineGap
         }
 
         val media = mediaState
@@ -804,8 +803,25 @@ private class DvdHintView(
     private fun clockRowHeight(): Float =
         max(lineHeight(clockPaint), if (rings.isEmpty()) 0f else ringBlockHeight())
 
-    /** 圆环下方任务按钮行的高度。 */
-    private fun taskRowHeight(): Float = taskButtonSize
+    /** 操作提示占用的高度：两行文字 + 行距。 */
+    private fun subtitleBlockHeight(): Float =
+        subtitleLines.size * lineHeight(subtitlePaint) +
+            (subtitleLines.size - 1) * lineGap
+
+    /** 圆环下方任务按钮行的高度：提示文字比按钮高时以文字为准。 */
+    private fun taskRowHeight(): Float = max(taskButtonSize, subtitleBlockHeight())
+
+    /** 两个任务按钮之间居中绘制操作提示；按钮本身由独立窗口绘制。 */
+    private fun drawTaskHints(canvas: Canvas, top: Float) {
+        val innerLeft = posX + framePadding + taskButtonSize + gap
+        val innerWidth = (contentWidth - (taskButtonSize + gap) * 2f).coerceAtLeast(1f)
+        var cursor = top + (taskRowHeight() - subtitleBlockHeight()) / 2f
+        subtitleLines.forEachIndexed { index, line ->
+            drawCenteredIn(canvas, line, subtitlePaint, innerLeft, innerWidth, cursor)
+            cursor += lineHeight(subtitlePaint)
+            if (index != subtitleLines.lastIndex) cursor += lineGap
+        }
+    }
 
     /**
      * 时钟行宽度：固定为「时钟槽位 + 两侧各一个圆环」。
@@ -909,8 +925,6 @@ private class DvdHintView(
         if (focusState.isNotEmpty()) {
             height += gap + focusBlockHeight()
         }
-        height += gap + subtitleLines.size * lineHeight(subtitlePaint) +
-            (subtitleLines.size - 1) * lineGap
         if (hasMedia) {
             height += gap + lineHeight(mediaPaint) + gap + actionHeight
         }
@@ -1030,7 +1044,21 @@ private class DvdHintView(
 
     /** 在内容区内水平居中绘制一行文字；超宽时以省略号截断到内容宽度。 */
     private fun drawCentered(canvas: Canvas, text: String, paint: Paint, top: Float) {
-        drawCenteredRaw(canvas, ellipsize(text, paint, contentWidth), paint, top)
+        drawCenteredIn(canvas, text, paint, posX + framePadding, contentWidth, top)
+    }
+
+    /** 在指定区间内水平居中绘制一行文字；超宽时截断到该区间宽度。 */
+    private fun drawCenteredIn(
+        canvas: Canvas,
+        text: String,
+        paint: Paint,
+        left: Float,
+        width: Float,
+        top: Float,
+    ) {
+        val display = ellipsize(text, paint, width)
+        val x = left + (width - paint.measureText(display)) / 2f
+        canvas.drawText(display, x, top - paint.fontMetrics.ascent, paint)
     }
 
     /** 绘制已经截断 / 确定宽度的文字，不再重复做省略号计算。 */

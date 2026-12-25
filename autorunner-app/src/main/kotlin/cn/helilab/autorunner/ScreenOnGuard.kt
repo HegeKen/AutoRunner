@@ -42,7 +42,7 @@ object ScreenOnGuard {
     fun release() {
         val lock = wakeLock ?: return
         wakeLock = null
-        runCatching { if (lock.isHeld) lock.release() }
+        runCatching { if (lock.isHeld) lock.release() }.onFailure { }
         Log.i(AutoRunnerApplication.TAG, "screen-on lock released")
     }
 }

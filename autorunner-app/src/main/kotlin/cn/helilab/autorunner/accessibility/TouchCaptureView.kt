@@ -11,7 +11,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import com.autorunner.core.recording.RawTouchEvent
+import cn.helilab.autorunner.core.recording.RawTouchEvent
 
 /**
  * 全屏透明采集层（§6.1.1）。

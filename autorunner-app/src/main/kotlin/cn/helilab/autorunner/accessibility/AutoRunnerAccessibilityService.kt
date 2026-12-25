@@ -28,11 +28,11 @@ import cn.helilab.autorunner.overlay.GamepadCalibrationService
 import cn.helilab.autorunner.overlay.GamepadCalibrationStateHolder
 import cn.helilab.autorunner.overlay.IdleCallMonitor
 import cn.helilab.autorunner.overlay.IdleScreenOverlay
-import com.autorunner.core.model.AppSettings
-import com.autorunner.core.model.GamepadMappings
-import com.autorunner.core.model.GamepadStickKeys
-import com.autorunner.core.recording.RawTouchEvent
-import com.autorunner.core.recording.TouchPhase
+import cn.helilab.autorunner.core.model.AppSettings
+import cn.helilab.autorunner.core.model.GamepadMappings
+import cn.helilab.autorunner.core.model.GamepadStickKeys
+import cn.helilab.autorunner.core.recording.RawTouchEvent
+import cn.helilab.autorunner.core.recording.TouchPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -795,7 +795,7 @@ class AutoRunnerAccessibilityService : AccessibilityService() {
         mainHandler.post {
             runCatching {
                 getSystemService(WindowManager::class.java)?.removeView(view)
-            }
+            }.onFailure { }
         }
     }
 
@@ -1032,7 +1032,7 @@ class AutoRunnerAccessibilityService : AccessibilityService() {
         val pkg = root.packageName?.toString() ?: return null
         if (pkg == packageName || isSystemUiPackage(pkg)) return null
         val bounds = Rect()
-        runCatching { root.getBoundsInScreen(bounds) }
+        runCatching { root.getBoundsInScreen(bounds) }.onFailure { }
         if (bounds.isEmpty) return null
         val texts = collectVisibleTexts(root)
         if (texts.isEmpty()) return null
@@ -1077,7 +1077,7 @@ class AutoRunnerAccessibilityService : AccessibilityService() {
             }
         }
 
-        runCatching { visit(root, 0) }
+        runCatching { visit(root, 0) }.onFailure { }
         return texts
     }
 
@@ -1255,7 +1255,7 @@ class AutoRunnerAccessibilityService : AccessibilityService() {
                     params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 }
                 getSystemService(WindowManager::class.java)?.updateViewLayout(view, params)
-            }
+            }.onFailure { }
         }
     }
 

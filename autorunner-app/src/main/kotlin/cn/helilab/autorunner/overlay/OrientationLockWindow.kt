@@ -59,6 +59,6 @@ class OrientationLockWindow(private val context: Context) {
     fun release() {
         val current = view ?: return
         view = null
-        runCatching { windowManager?.removeViewImmediate(current) }
+        runCatching { windowManager?.removeViewImmediate(current) }.onFailure { }
     }
 }

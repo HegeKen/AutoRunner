@@ -2,9 +2,9 @@ package cn.helilab.autorunner
 
 import android.content.Context
 import android.util.Log
-import com.autorunner.core.di.AppContainer
-import com.autorunner.core.model.ArScriptConventions
-import com.autorunner.core.script.ImportResult
+import cn.helilab.autorunner.core.di.AppContainer
+import cn.helilab.autorunner.core.model.ArScriptConventions
+import cn.helilab.autorunner.core.script.ImportResult
 import kotlinx.coroutines.launch
 
 /** 内置示例脚本所在目录（`autorunner-app/src/androidMain/assets/samples`）。 */

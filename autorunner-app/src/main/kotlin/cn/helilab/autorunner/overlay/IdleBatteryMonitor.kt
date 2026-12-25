@@ -71,7 +71,7 @@ internal class IdleBatteryMonitor(
         if (!registered) return
         registered = false
         lastState = null
-        runCatching { context.unregisterReceiver(receiver) }
+        runCatching { context.unregisterReceiver(receiver) }.onFailure { }
     }
 
     private fun publish(state: IdleBatteryState) {

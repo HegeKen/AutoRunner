@@ -152,7 +152,7 @@ ExecutionController.startCombo(ComboExecution)
 
 ## 8. 新增一个动作类型
 
-1. 在 `com.autorunner.core.model.ActionStep` 中新增 `@Serializable @SerialName("…")` 数据类，
+1. 在 `cn.helilab.autorunner.core.model.ActionStep` 中新增 `@Serializable @SerialName("…")` 数据类，
    实现 `delay` / `label` / `typeName`。
 2. 在 `CoordinateResolver` 的 `when` 中补上坐标换算分支（有坐标时）。
 3. 在 `ScriptValidator.validateStep` 中补充校验规则。

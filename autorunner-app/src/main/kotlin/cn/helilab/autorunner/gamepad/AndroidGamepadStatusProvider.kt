@@ -1,8 +1,8 @@
 package cn.helilab.autorunner.gamepad
 
-import com.autorunner.core.platform.AccessibilityController
-import com.autorunner.gamepad.LocalGamepadGateway
-import com.autorunner.ui.platform.GamepadStatusProvider
+import cn.helilab.autorunner.core.platform.AccessibilityController
+import cn.helilab.autorunner.gamepad.LocalGamepadGateway
+import cn.helilab.autorunner.ui.platform.GamepadStatusProvider
 
 /**
  * 将本地手柄注入器适配为 UI 使用的 [GamepadStatusProvider]。

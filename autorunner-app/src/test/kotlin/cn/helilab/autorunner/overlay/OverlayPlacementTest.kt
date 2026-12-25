@@ -1,6 +1,6 @@
 package cn.helilab.autorunner.overlay
 
-import com.autorunner.core.platform.DockEdge
+import cn.helilab.autorunner.core.platform.DockEdge
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

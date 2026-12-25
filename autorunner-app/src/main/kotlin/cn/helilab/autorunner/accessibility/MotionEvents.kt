@@ -2,9 +2,9 @@ package cn.helilab.autorunner.accessibility
 
 import android.os.SystemClock
 import android.view.MotionEvent
-import com.autorunner.core.recording.RawTouchEvent
-import com.autorunner.core.recording.TouchPhase
-import com.autorunner.core.recording.TouchSample
+import cn.helilab.autorunner.core.recording.RawTouchEvent
+import cn.helilab.autorunner.core.recording.TouchPhase
+import cn.helilab.autorunner.core.recording.TouchSample
 
 /**
  * 将平台的 [MotionEvent] 转换为共享的 [RawTouchEvent] 模型。

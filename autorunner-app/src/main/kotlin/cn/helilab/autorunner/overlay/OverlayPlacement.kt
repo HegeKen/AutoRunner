@@ -1,6 +1,6 @@
 package cn.helilab.autorunner.overlay
 
-import com.autorunner.core.platform.DockEdge
+import cn.helilab.autorunner.core.platform.DockEdge
 
 /**
  * 悬浮窗在屏幕上的最终位置，以及菜单的展开方向。

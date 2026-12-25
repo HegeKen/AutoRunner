@@ -1,10 +1,10 @@
 package cn.helilab.autorunner.notification
 
-import com.autorunner.core.execution.ComboProgress
-import com.autorunner.core.execution.ComboSlotProgress
-import com.autorunner.core.model.ComboSlotRole
-import com.autorunner.core.model.ExecutionProgress
-import com.autorunner.core.model.ExecutionState
+import cn.helilab.autorunner.core.execution.ComboProgress
+import cn.helilab.autorunner.core.execution.ComboSlotProgress
+import cn.helilab.autorunner.core.model.ComboSlotRole
+import cn.helilab.autorunner.core.model.ExecutionProgress
+import cn.helilab.autorunner.core.model.ExecutionState
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int

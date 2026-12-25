@@ -11,17 +11,17 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import cn.helilab.autorunner.AutoRunnerApplication
 import cn.helilab.autorunner.overlay.IdleInjectionPassthrough
-import com.autorunner.core.model.ActionStep
-import com.autorunner.core.model.DelayStep
-import com.autorunner.core.model.GamepadStep
-import com.autorunner.core.model.KeyStep
-import com.autorunner.core.model.LongPressStep
-import com.autorunner.core.model.MultiTouchStep
-import com.autorunner.core.model.ScreenMetrics
-import com.autorunner.core.model.SwipeStep
-import com.autorunner.core.model.TapStep
-import com.autorunner.core.platform.AccessibilityController
-import com.autorunner.core.platform.ActionResult
+import cn.helilab.autorunner.core.model.ActionStep
+import cn.helilab.autorunner.core.model.DelayStep
+import cn.helilab.autorunner.core.model.GamepadStep
+import cn.helilab.autorunner.core.model.KeyStep
+import cn.helilab.autorunner.core.model.LongPressStep
+import cn.helilab.autorunner.core.model.MultiTouchStep
+import cn.helilab.autorunner.core.model.ScreenMetrics
+import cn.helilab.autorunner.core.model.SwipeStep
+import cn.helilab.autorunner.core.model.TapStep
+import cn.helilab.autorunner.core.platform.AccessibilityController
+import cn.helilab.autorunner.core.platform.ActionResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -137,18 +137,29 @@ class AndroidAccessibilityController(
             ?: return ActionResult.Unsupported("不支持的动作用于手势回放：${step.typeName}")
 
         return withContext(Dispatchers.Main) {
-            // 注入前让黑屏层的媒体按钮窗口临时不可触摸：否则落在按钮矩形上的
-            // 注入点击会被悬浮窗截获，无法穿透到下层应用。这里在主线程同步完成
-            // 标志更新，确保手势派发时 WMS 已经应用 FLAG_NOT_TOUCHABLE。
-            IdleInjectionPassthrough.holdForInjection(gestureDurationMs(step))
+            // 注入前让黑屏层的控制按钮窗口让出触摸：否则落在按钮矩形上的注入
+            // 点击会被悬浮窗截获，无法穿透到下层应用；也可能反过来触发暂停 / 退出。
+            // 这里在主线程同步完成标志更新，注入完成（手势回调）后再恢复。
+            IdleInjectionPassthrough.beginInjection()
+
+            var released = false
+            fun release() {
+                if (released) return
+                released = true
+                IdleInjectionPassthrough.endInjection()
+            }
 
             suspendCancellableCoroutine { continuation ->
+                continuation.invokeOnCancellation { release() }
+
                 val callback = object : AccessibilityService.GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
+                        release()
                         if (continuation.isActive) continuation.resume(ActionResult.Success)
                     }
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
+                        release()
                         if (continuation.isActive) {
                             continuation.resume(ActionResult.Failure("手势被系统取消", recoverable = false))
                         }
@@ -162,8 +173,11 @@ class AndroidAccessibilityController(
                     false
                 }
 
-                if (!accepted && continuation.isActive) {
-                    continuation.resume(ActionResult.Failure("手势派发失败（可能有手势正在执行）", recoverable = true))
+                if (!accepted) {
+                    release()
+                    if (continuation.isActive) {
+                        continuation.resume(ActionResult.Failure("手势派发失败（可能有手势正在执行）", recoverable = true))
+                    }
                 }
             }
         }
@@ -218,15 +232,6 @@ class AndroidAccessibilityController(
 
     /** 将手势坐标保持在屏幕内，以便通过平台的非负边界检查。 */
     private fun Float.clampToScreen(max: Float): Float = coerceIn(0f, max)
-
-    /** 手势本身的总时长（毫秒）；用于注入期间让出黑屏层媒体按钮窗口的触摸。 */
-    private fun gestureDurationMs(step: ActionStep): Long = when (step) {
-        is TapStep -> step.duration
-        is LongPressStep -> step.duration
-        is SwipeStep -> step.duration
-        is MultiTouchStep -> step.duration
-        else -> 0L
-    }
 
     private fun pointPath(x: Float, y: Float): Path = Path().apply { moveTo(x, y) }
 

@@ -174,5 +174,22 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="On-screen gamepad button calibration overlay" />
         </service>
+
+        <!-- =================================================================
+             Device monitor home-screen widget: minimal card showing the
+             remote device's state, loop count and elapsed time.
+             Enabled/disabled from Settings → Device monitoring.
+             ================================================================= -->
+        <receiver
+            android:name=".widget.RemoteMonitorWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="cn.helilab.autorunner.action.REFRESH_MONITOR_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_remote_monitor_info" />
+        </receiver>
     </application>
 </manifest>

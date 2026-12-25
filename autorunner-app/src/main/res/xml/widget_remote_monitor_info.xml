@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  设备监控小部件配置。
+  updatePeriodMillis 设为 0：系统最短只支持 30 分钟，这里改用 AlarmManager
+  每分钟拉取一次，Chronometer 在两次拉取间本地走时。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_remote_monitor_description"
+    android:initialLayout="@layout/widget_remote_monitor"
+    android:minHeight="56dp"
+    android:minWidth="180dp"
+    android:previewLayout="@layout/widget_remote_monitor"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="1"
+    android:targetCellWidth="3"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

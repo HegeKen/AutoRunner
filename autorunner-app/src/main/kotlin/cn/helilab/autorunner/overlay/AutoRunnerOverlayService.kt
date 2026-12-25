@@ -17,13 +17,13 @@ import cn.helilab.autorunner.notification.ExecutionFocusIsland
 import cn.helilab.autorunner.notification.ExecutionNotifications
 import cn.helilab.autorunner.notification.IdleInterruption
 import cn.helilab.autorunner.notification.IdleInterruptionFeed
-import com.autorunner.core.model.ExecutionState
-import com.autorunner.core.platform.DockEdge
-import com.autorunner.core.platform.RecordingStatus
-import com.autorunner.ui.overlay.FloatingControlPanel
-import com.autorunner.ui.theme.AutoRunnerTheme
-import com.autorunner.ui.viewmodel.ExecutionViewModel
-import com.autorunner.ui.viewmodel.RecordingViewModel
+import cn.helilab.autorunner.core.model.ExecutionState
+import cn.helilab.autorunner.core.platform.DockEdge
+import cn.helilab.autorunner.core.platform.RecordingStatus
+import cn.helilab.autorunner.ui.overlay.FloatingControlPanel
+import cn.helilab.autorunner.ui.theme.AutoRunnerTheme
+import cn.helilab.autorunner.ui.viewmodel.ExecutionViewModel
+import cn.helilab.autorunner.ui.viewmodel.RecordingViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -463,7 +463,7 @@ class AutoRunnerOverlayService : Service() {
             getSystemService(android.app.NotificationManager::class.java)
                 ?.notify(ExecutionFocusIsland.NOTIFICATION_ID, notification)
             focusPosted = true
-        }
+        }.onFailure { }
     }
 
     /**
@@ -529,7 +529,7 @@ class AutoRunnerOverlayService : Service() {
         runCatching {
             val manager = getSystemService(android.app.NotificationManager::class.java) ?: return
             manager.notify(ExecutionNotifications.NOTIFICATION_ID, notification)
-        }
+        }.onFailure { }
         refreshFocusIsland()
     }
 
@@ -634,7 +634,7 @@ class AutoRunnerOverlayService : Service() {
         }
 
         fun stop(context: Context) {
-            runCatching { context.stopService(Intent(context, AutoRunnerOverlayService::class.java)) }
+            runCatching { context.stopService(Intent(context, AutoRunnerOverlayService::class.java)) }.onFailure { }
         }
 
         fun sendCommand(context: Context, action: String) = start(context, action)

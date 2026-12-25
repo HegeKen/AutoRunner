@@ -187,9 +187,9 @@ class IdleMediaMonitor(
         handler.removeCallbacksAndMessages(null)
         runCatching {
             sessionManager?.removeOnActiveSessionsChangedListener(activeSessionsListener)
-        }
+        }.onFailure { }
         controllers.forEach { controller ->
-            runCatching { controller.unregisterCallback(sessionCallback) }
+            runCatching { controller.unregisterCallback(sessionCallback) }.onFailure { }
         }
         controllers.clear()
         activeController = null
@@ -269,12 +269,12 @@ class IdleMediaMonitor(
             active.indices.all { active[it].sessionToken == controllers[it].sessionToken }
         if (!unchanged) {
             controllers.forEach { controller ->
-                runCatching { controller.unregisterCallback(sessionCallback) }
+                runCatching { controller.unregisterCallback(sessionCallback) }.onFailure { }
             }
             controllers.clear()
             controllers.addAll(active)
             controllers.forEach { controller ->
-                runCatching { controller.registerCallback(sessionCallback, handler) }
+                runCatching { controller.registerCallback(sessionCallback, handler) }.onFailure { }
             }
         }
         // 所有会话都消失了也不清空 playedTokens：一次空结果可能只是系统 /

@@ -68,7 +68,7 @@ class AutoRunnerNotificationListener : NotificationListenerService() {
             {
                 runCatching {
                     requestRebind(ComponentName(this, AutoRunnerNotificationListener::class.java))
-                }
+                }.onFailure { }
             },
             REBIND_DELAY_MS,
         )

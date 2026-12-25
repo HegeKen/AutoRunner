@@ -2,6 +2,51 @@
 
 本文件记录 AutoRunner 的所有重要变更。
 
+## v1.1.5 - 2026-12-25
+
+UI 全面升级到 MIUIX 0.9.5 的 Glass 组件体系：外壳与浮层改为毛玻璃材质，页面卡片与下拉选择同步换成玻璃风格；模块包名统一到 `cn.helilab.autorunner`，编译 SDK 与各项依赖跟进到最新，同时清理了全部构建警告并修复平板分栏下侧栏切换时的遮挡问题。
+
+### Changed
+
+- **模块包名统一到 `cn.helilab.autorunner`**：`autorunner-core` / `autorunner-ui` / `autorunner-gamepad` / `autorunner-remote` 的 Kotlin 包名与 Android `namespace` 从 `com.autorunner.*` 迁移到 `cn.helilab.autorunner.*`，与 App 包名 `cn.helilab.autorunner` 对齐；`autorunner-monitor` 桌面小软件的包名与 macOS bundleId 也改为 `cn.helilab.autorunner.monitor`，macOS 版启动时会从旧域 `com.autorunner.monitor` / `AutoRunner Monitor` 读取已保存的监控地址并写回新域，无需重新填写。
+- **MIUIX 升级到 0.9.5-rc06（Kotlin 2.5.0 / Compose Multiplatform 1.13.0）**：新增 `miuix-glass`、`miuix-material` 依赖；图标体系迁移到可变字重的 `miuix-icons-symbol`（`MiuixIcons.Symbol.*.vector`，见 `AppIcons.kt` 的缓存桥接）。MIUIX 0.9.5 要求 `compileSdk` 至少 37.2，所有 Android 模块通过 `compileSdkMinor = 2`（KMP 库用 `compileSdk { version = release(37) { minorApiLevel = 2 } }`）把编译 SDK 升到 android-37.2。
+- **依赖全面升级**：AGP 9.2.1 → 9.5.3、kotlinx.serialization 1.11.0 → 1.13.0、AndroidX activity 1.13.0 → 1.13.1、core-ktx 1.19.1 → 1.20.0；同步把 KMP 模块的 `androidLibrary {}` 改为 `android {}`、`autorunner-monitor` 的 `by getting` 与 `compose.desktop.currentOs` 换成显式写法，消除 Gradle 脚本弃用告警。设置页「技术栈与致谢」同步列出当前版本（Kotlin 2.5.0 / Compose Multiplatform 1.13.0 / MIUIX 0.9.5-rc06 Glass / Material 3 Adaptive 1.3.0 等）。
+- **外壳玻璃化**：外壳记录「不透明背景 + 页面内容」作为共享 `Backdrop` 采样层，顶栏换成 `GlassTopAppBar`（滚动时呈现玻璃折射与渐隐底色）、底部导航换成 `GlassNavigationBar`、宽屏侧栏换成可展开 / 折叠的 `GlassNavigationRail`（折叠后变为顶部居中胶囊，顶栏标题自动避让；内容区在布局阶段按 `progress` 逐帧让位）；「缺少必要权限」提醒与各页悬浮操作按钮全部换成 `GlassFloatingActionButton`。
+- **弹窗玻璃化**：`ConfirmDialog` / `InputDialog` / `FormDialog` / `MessageDialog` 的骨架从 `OverlayDialog` 换成 `GlassDialog`，确认 / 取消改为 `GlassDialogButton`（破坏性操作使用 `Destructive` 角色）。
+- **内容层玻璃化**：脚本列表项、设置分组卡片（`SectionCard`）、录制页 / 编辑器 / 组合页 / 设备监控页的卡片统一改用 `GlassCard`；设置里的外观模式与手柄类型下拉改为 `GlassDropdownPreference`，选项弹层由根 Scaffold 承载并做毛玻璃采样。
+- **编译警告清零**：文本输入统一迁移到 `TextFieldState`（新增 `SyncedTextFieldState` 桥接外部字符串状态），替换 `currentWindowAdaptiveInfo`、`BackHandler` 等弃用 API 为 `currentWindowAdaptiveInfoV2` 与 `NavigationBackHandler`（新增 `navigationevent-compose` 依赖），并为约 48 处 `runCatching` 补充 `.onFailure { }` 处理未使用返回值告警；App 侧与桌面目标构建均为零警告。
+
+### Fixed
+
+- **平板侧栏挡住顶栏 / 内容 / FAB**：`GlassNavigationRail` 原先位于 Scaffold 内容区内，展开面板与折叠胶囊会被顶栏、页面内容与悬浮操作按钮盖住。现在将其移出为与 Scaffold 平级的兄弟节点放在外层 `Box` 末尾（与官方文档一致），始终绘制在最上层；仍通过 `Modifier.railContentClearance` 在布局阶段按 `railState.progress` 逐帧让位。
+- **折叠侧栏胶囊挡住分栏顶栏标题**：`LocalTopBarObstruction` 传递的 `railState.collapsedStart` 是相对根节点的全局坐标，而列表-详情分栏右侧面板的顶栏从面板起点开始，直接传给 `GlassTopAppBar` 后避让区间整体右移，折叠胶囊仍会盖住返回键旁的标题。`AutoRunnerTopAppBar` 现在通过 `onGloballyPositioned` 量出自身根坐标并换算成局部 `centerObstructionStart`，标题（含截断省略）始终停在胶囊左侧，不再被遮挡；全屏页面结果与之前一致。
+
+## v1.1.3 - 2026-11-23
+
+把「设备监控」做成随时可见的极简卡片：Android 以系统桌面小部件实现，Mac / Windows 为独立的置顶小软件，两者都只读取对方设备的 `/api/status`，显示状态、轮次与时长。
+
+### Added
+
+- **Android 桌面小部件「设备监控」**：设置 → 网页状态页 → 「桌面小部件」开关打开后，通过系统 `requestPinAppWidget` 弹出固定请求，把一张 3×1 的极简卡片放到桌面（不支持一键固定的启动器仍可在小部件列表里手动添加）。卡片第一行是状态点、状态文案与已运行时长，第二行是当前脚本与轮次（组合运行显示「A 3/50 · B 1/∞」）。点击卡片直接打开 App 的设备监控页。已运行时长由 `Chronometer` 在本地按秒推进，不需要频繁唤醒；`AlarmManager` 每 60 秒触发一次后台刷新，`goAsync()` + 4 秒读超时保证小部件进程能拿到结果，网络不可用时显示「连接中断」并在下一分钟自动重试。目标地址复用设备监控页已保存的 IP / 端口。
+- **Mac / Windows 设备监控小软件**：无边框、透明、始终置顶的 320×148 卡片，顶栏可拖动，右上角「设置」可填写对方设备的 IP 与端口，「✕」退出。状态点颜色跟随运行状态，轮次与时长每 5 秒拉取一次快照、秒数由本地时钟推进。macOS 顶栏左侧使用红黄绿控制按钮（关闭 / 最小化 / 缩放，悬停显示符号），Windows 保留右上角「✕」。窗口与安装包图标复用 Android 应用图标（`#3482FF` 底 + 白色圆环 / 播放三角，`.icns` / `.ico` 由同一几何生成）。目标地址在 Windows 上保存在 `~/.autorunner/monitor.properties`、在 macOS 上保存在 App 的 `NSUserDefaults`，也支持启动参数 `--host=192.168.1.5 --port=8720`。
+- **macOS 版改为 Kotlin/Native 原生打包（`autorunner-monitor-macos`）**：参照 [Updater-KMP](https://github.com/YuKongA/Updater-KMP) 的做法，用 Compose for macOS 直接编译原生可执行文件（`smallBinary`）并由 `nativeApplication` 生成 Dmg。卡片 UI 与 JVM 版共用同一份 `MonitorCard.kt`，窗口外壳换成 `NSWindow`（无边框 / 透明 / 置顶 / 可拖动，红绿灯接到 `terminate` / `hide` / 缩放）。Dmg 从原来的 137.2 MB `.app`（jlink 运行时 74 MB + skiko/Compose 57 MB）降到 **10 MB**。运行 `./gradlew :autorunner-monitor-macos:runReleaseExecutableMacosArm64`，打包 `./gradlew :autorunner-monitor-macos:packageDmgNativeReleaseMacosArm64`（仅 Apple Silicon）。
+- **Windows 版保留 JVM（`:autorunner-monitor`）**：不再依赖整个 `autorunner-ui`（MIUIX / Material / lifecycle 等不再进入运行时），只依赖新的无 UI 数据层 `autorunner-remote`；打包目标收敛为 Msi 一个。运行 `./gradlew :autorunner-monitor:run`，打包 `./gradlew :autorunner-monitor:packageMsi`。
+- **共享的极简摘要 API（新模块 `autorunner-remote`）**：把 `RemoteMonitorSummary` / `RemoteTone` / `fetchRemoteMonitorSummary` 与状态快照解析、轮次时长格式化从 `autorunner-ui` 拆成独立的无 UI 模块（Android / JVM / macOS 三个目标），供 Android 小部件、JVM 小软件与 macOS 原生小软件共用，避免各端各写一套状态映射；HTTP 拉取按平台分别用 `HttpURLConnection` 与 `NSURLSession`。
+
+### Changed
+
+- **设备监控卡片重新排版并新增每段脚本进度条**：
+  - **红绿灯独立顶栏**：顶栏只保留红绿灯 / 时长 / 设置，去掉了挤在一起的「● 运行中」，整行更干净；
+  - **状态行下沉**：● + 状态文案（运行中 / 暂停 / 失败等）单独一行，用 SemiBold + 状态色突出，一眼就能扫到；
+  - **每段脚本独立一行 + 进度条**：组合运行的 A / B 槽位不再用 `·` 挤在同一段里，而是每段脚本单独一行——左侧 `A / B` 角色标签 + 脚本名 + 轮次（如 `15/50` / `7/∞`），下面一条 3dp 高圆角进度条。进度优先用服务端上报的 `cycleFraction` / `loopFraction`，旧服务端没给时退化到 `completedLoops / totalLoops`。颜色按状态区分：运行中绿色（`#34C759`）、暂停橙色、失败红色、其余品牌蓝；拿不到进度时不渲染进度条。
+  - 数据层 `RemoteMonitorSummary` 新增 `MonitorSlotSummary`（`roleLabel / scriptName / loopText / progress`）与 `slots` 字段，`toMonitorSummary()` 对组合运行拆 `combo.slots`，对单脚本执行包一层空 role；所有端（Android 桌面小部件 / Mac / Windows 小软件）共用同一份 `MonitorCard.kt`，同步生效。
+- **「桌面小部件」开关**：位于设置 → 网页状态页的「设备监控」分组，默认关闭，持久化在 `AppSettings.remoteMonitorWidgetEnabled`；打开时请求固定小部件并启动每分钟刷新，关闭时取消刷新。非 Android 平台不显示该开关。
+
+### Fixed
+
+- **macOS 小软件四角是直角**：Compose for macOS 的 `Window` 只接受 `title` / `size` / `content`，没有 `transparent` 参数，窗口内容区总会铺一层不透明底色；卡片自身的 `clip(RoundedCornerShape(16.dp))` 只作用于内容，四角仍露出方形白底。现在在 `configureAsCard()` 里把窗口根视图的 layer 一起设成 `cornerRadius = 16` + `masksToBounds = true`，四角真正透明，红绿灯缩放后同样生效。
+- **macOS 小软件一直停在「连接中」**：根因是签名，不是 ATS。Compose 的 `nativeApplication` 产出的是 linker-signed 的 adhoc 签名——`Identifier` 被写成可执行文件名（`autorunner-monitor-macos.kexe`）、`Info.plist` 未绑定，系统无法把「本地网络」授权关联到这个 App，于是访问另一台局域网设备的 `http://192.168.x.x:8720` 时直接被判成断网，`NSURLSession` 返回 -1009（「似乎已断开与互联网的连接。」），即使「系统设置 → 隐私与安全性 → 本地网络」里的开关已经打开也没用。现在 `createDistributable` 之后除了补写 `CFBundleIdentifier=com.autorunner.monitor`、`NSLocalNetworkUsageDescription`（中文说明）、`NSAppTransportSecurity`（`NSAllowsArbitraryLoads` + `NSAllowsLocalNetworking`）与 `CFBundleIconFile`，还会用 `codesign --force --sign - --identifier com.autorunner.monitor` 重新签名，把 Info.plist 绑进签名范围（`Info.plist entries=14`、`Sealed Resources files=1`），Dmg 里装出来的 App 直接可用。改 bundleId 后旧版本保存的地址会落在旧偏好域，启动时会自动迁移一次，不需要重新填写 IP。
+
 ## v1.1.2 - 2026-11-21
 
 修复手机端「设备监控」偶发「连接中断 / Read timed out」：长轮询不再在页面切后台 / 息屏期间挂着一条注定超时的请求，回到前台立即重连；状态接口的挂起上限从 55 秒收紧到 20 秒并用单调时钟计时。组合运行的时间显示改为每段脚本「当前这一轮」的运行 / 等待时长。
@@ -19,6 +64,7 @@
 
 ### Fixed
 
+- **平板页面无法上下滑动**：平板 / 折叠屏此前仍启用展开式大标题顶栏，MIUIX 的 `TopAppBar` 会把纵向滚动手势全部吞掉——tap / 横向滑块都正常，只有列表滑不动。真机（Xiaomi Pad 8 Pro）上把窗口高度压到断点以下退回小顶栏后，同一页面立即恢复滚动；同一高度、只把宽度从 710dp 调到 720dp 的 A/B 也复现了这个分界。现在大标题只在手机竖屏这类窄窗口启用，宽度达到 medium 及以上统一使用 `SmallTopAppBar`，也不再挂那颗会吃掉手势的 `nestedScrollConnection`。
 - **手机端「设备监控」偶发「连接中断 + Read timed out」**：`/api/status?wait=1` 会把连接挂起最多 55 秒且期间不收发任何字节。电脑浏览器一直醒着，所以网页端看起来正常；手机端一切后台 / 息屏，进程会被系统冻结、Wi-Fi 也会进省电，这条挂起的请求往往等不到响应，直到客户端 70 秒读超时才抛 `SocketTimeoutException: Read timed out`。更糟的是 `LaunchedEffect` 重启（切后台回来、点「立即刷新」）只是取消了协程，阻塞读照样跑到超时，于是每次重启都留一条僵尸长轮询，既占着服务端处理线程、又和下一次请求抢同一条链路。现在：
   - 监控页只在**可见**时轮询：`ON_STOP` 直接取消循环（分屏里另一侧有焦点时仍算可见，继续刷新），`HttpURLConnection` 实现会在取消时主动 `disconnect()`（Android / 桌面两套实现都改了），连接立刻释放，不再有僵尸请求；
   - `ON_START` 立刻用 `since=0` 取一份新快照（服务端对 `since=0` 立即返回），回到页面就是最新的，不用等旧请求自然超时，也不会再看到上一轮的红色「连接中断」；

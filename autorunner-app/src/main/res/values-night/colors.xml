@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 设备监控桌面小部件：深色卡片。 -->
+    <color name="widget_card_background">#1C1C1E</color>
+    <color name="widget_primary_text">#F5F5F7</color>
+    <color name="widget_secondary_text">#9A9AA2</color>
+</resources>

@@ -87,7 +87,7 @@ internal class IdleTaskControlWindow(
         val exitAdded = runCatching { manager.addView(exitView, exitParams) }
             .onFailure {
                 Log.w(AutoRunnerApplication.TAG, "task exit window attach failed", it)
-                runCatching { manager.removeViewImmediate(toggleView) }
+                runCatching { manager.removeViewImmediate(toggleView) }.onFailure { }
             }
             .isSuccess
         if (!exitAdded) return
@@ -103,12 +103,12 @@ internal class IdleTaskControlWindow(
         toggleSlot.view?.let { view ->
             toggleSlot.view = null
             toggleSlot.params = null
-            runCatching { manager?.removeViewImmediate(view) }
+            runCatching { manager?.removeViewImmediate(view) }.onFailure { }
         }
         exitSlot.view?.let { view ->
             exitSlot.view = null
             exitSlot.params = null
-            runCatching { manager?.removeViewImmediate(view) }
+            runCatching { manager?.removeViewImmediate(view) }.onFailure { }
         }
     }
 
@@ -141,7 +141,7 @@ internal class IdleTaskControlWindow(
         }
         if (flags == params.flags) return
         params.flags = flags
-        runCatching { windowManager?.updateViewLayout(view, params) }
+        runCatching { windowManager?.updateViewLayout(view, params) }.onFailure { }
     }
 
     private fun updatePosition(slot: Slot, bounds: IdleActionBounds) {
@@ -152,7 +152,7 @@ internal class IdleTaskControlWindow(
         if (params.x == x && params.y == y) return
         params.x = x
         params.y = y
-        runCatching { windowManager?.updateViewLayout(view, params) }
+        runCatching { windowManager?.updateViewLayout(view, params) }.onFailure { }
     }
 
     private fun WindowManager.LayoutParams.seedPosition(bounds: IdleActionBounds?) {
@@ -280,6 +280,12 @@ private class IdleTaskControlView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // 注入期间到达本窗口的触摸一律视为脚本输入，不允许触发暂停 / 退出。
+        if (IdleInjectionPassthrough.isHolding) {
+            pressed = false
+            invalidate()
+            return false
+        }
         if (!actionEnabled) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

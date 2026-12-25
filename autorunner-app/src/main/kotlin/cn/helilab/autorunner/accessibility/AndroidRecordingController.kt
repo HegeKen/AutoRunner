@@ -5,17 +5,17 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
 import cn.helilab.autorunner.AutoRunnerApplication
-import com.autorunner.core.model.ActionStep
-import com.autorunner.core.model.AppSettings
-import com.autorunner.core.model.ScriptModel
-import com.autorunner.core.platform.AccessibilityController
-import com.autorunner.core.platform.RecordingController
-import com.autorunner.core.platform.RecordingResult
-import com.autorunner.core.platform.RecordingStatus
-import com.autorunner.core.recording.GestureAnalyzer
-import com.autorunner.core.recording.RawTouchEvent
-import com.autorunner.core.recording.RecordedScriptBuilder
-import com.autorunner.core.util.currentIsoTimestamp
+import cn.helilab.autorunner.core.model.ActionStep
+import cn.helilab.autorunner.core.model.AppSettings
+import cn.helilab.autorunner.core.model.ScriptModel
+import cn.helilab.autorunner.core.platform.AccessibilityController
+import cn.helilab.autorunner.core.platform.RecordingController
+import cn.helilab.autorunner.core.platform.RecordingResult
+import cn.helilab.autorunner.core.platform.RecordingStatus
+import cn.helilab.autorunner.core.recording.GestureAnalyzer
+import cn.helilab.autorunner.core.recording.RawTouchEvent
+import cn.helilab.autorunner.core.recording.RecordedScriptBuilder
+import cn.helilab.autorunner.core.util.currentIsoTimestamp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -107,7 +107,7 @@ class AndroidRecordingController(
                     .addCategory(android.content.Intent.CATEGORY_HOME)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-        }
+        }.onFailure { }
     }
 
     override fun bringToFront() {
@@ -120,7 +120,7 @@ class AndroidRecordingController(
                     )
                     .putExtra("destination", "record"),
             )
-        }
+        }.onFailure { }
     }
 
     override fun start(): Boolean {
@@ -298,7 +298,7 @@ class AndroidRecordingController(
                         // 注入期间让采集层不可触摸：否则镜像会被我们自己吃掉，
                         // 用户的操作无法穿透到真实应用。
                         service?.setCaptureTouchable(false)
-                        runCatching { accessibilityController.perform(step) }
+                        runCatching { accessibilityController.perform(step) }.onFailure { }
                         service?.setCaptureTouchable(true)
                     } finally {
                         mirrorInFlight = (mirrorInFlight - 1).coerceAtLeast(0)

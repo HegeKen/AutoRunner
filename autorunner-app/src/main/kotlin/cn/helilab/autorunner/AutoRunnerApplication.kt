@@ -11,11 +11,11 @@ import cn.helilab.autorunner.overlay.AndroidGamepadCalibrationController
 import cn.helilab.autorunner.overlay.AndroidOverlayManager
 import cn.helilab.autorunner.overlay.PendingOverlayAction
 import cn.helilab.autorunner.web.StatusWebServer
-import com.autorunner.core.di.AppContainer
-import com.autorunner.core.di.AutoRunnerCore
-import com.autorunner.core.model.AppSettings
-import com.autorunner.core.platform.AndroidPlatform
-import com.autorunner.gamepad.LocalGamepadGateway
+import cn.helilab.autorunner.core.di.AppContainer
+import cn.helilab.autorunner.core.di.AutoRunnerCore
+import cn.helilab.autorunner.core.model.AppSettings
+import cn.helilab.autorunner.core.platform.AndroidPlatform
+import cn.helilab.autorunner.gamepad.LocalGamepadGateway
 import kotlinx.coroutines.launch
 
 /**
@@ -75,7 +75,7 @@ object AppGraph {
 
     /** Activity 发布的文件传输控制器，供调试通道使用。 */
     @Volatile
-    var transfer: com.autorunner.ui.platform.ScriptTransferController? = null
+    var transfer: cn.helilab.autorunner.ui.platform.ScriptTransferController? = null
 
     /**
      * MainActivity 引用（onCreate 发布、onDestroy 撤销）。标定等流程据此判断
@@ -184,7 +184,7 @@ object AppGraph {
             // 预热脚本缓存：悬浮服务、通知动作或调试命令
             // 可能在任何界面组合完成之前就用到执行器，
             // 而它们都会读取 `scriptRepository.scripts`。
-            built.scope.launch { runCatching { built.scriptRepository.refresh() } }
+            built.scope.launch { runCatching { built.scriptRepository.refresh() }.onFailure { } }
 
             // 脚本运行（含暂停）期间保持屏幕常亮：display 熄灭后
             // InputDispatcher 会丢弃注入的触摸，脚本会一直「空跑」。

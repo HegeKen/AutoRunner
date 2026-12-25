@@ -13,9 +13,9 @@ import androidx.compose.runtime.setValue
 import cn.helilab.autorunner.AppGraph
 import cn.helilab.autorunner.AutoRunnerApplication
 import cn.helilab.autorunner.notification.ExecutionNotifications
-import com.autorunner.ui.overlay.GamepadCalibrationPanel
-import com.autorunner.ui.theme.AutoRunnerTheme
-import com.autorunner.ui.viewmodel.GamepadCalibrationViewModel
+import cn.helilab.autorunner.ui.overlay.GamepadCalibrationPanel
+import cn.helilab.autorunner.ui.theme.AutoRunnerTheme
+import cn.helilab.autorunner.ui.viewmodel.GamepadCalibrationViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -165,7 +165,7 @@ class GamepadCalibrationService : Service() {
                     .setClassName(this, "cn.helilab.autorunner.MainActivity")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             )
-        }
+        }.onFailure { }
     }
 
     private fun startForegroundSafely() {
@@ -202,7 +202,7 @@ class GamepadCalibrationService : Service() {
         }
 
         fun stop(context: Context) {
-            runCatching { context.stopService(Intent(context, GamepadCalibrationService::class.java)) }
+            runCatching { context.stopService(Intent(context, GamepadCalibrationService::class.java)) }.onFailure { }
         }
     }
 }

@@ -16,11 +16,11 @@ import androidx.core.content.ContextCompat
 import cn.helilab.autorunner.accessibility.AccessibilityServiceHolder
 import cn.helilab.autorunner.accessibility.AutoRunnerAccessibilityService
 import cn.helilab.autorunner.notification.AutoRunnerNotificationListener
-import com.autorunner.core.platform.RootInputBackend
-import com.autorunner.ui.platform.AutoRunnerPermission
-import com.autorunner.ui.platform.OemGuidanceStep
-import com.autorunner.ui.platform.PermissionController
-import com.autorunner.ui.platform.PermissionStatus
+import cn.helilab.autorunner.core.platform.RootInputBackend
+import cn.helilab.autorunner.ui.platform.AutoRunnerPermission
+import cn.helilab.autorunner.ui.platform.OemGuidanceStep
+import cn.helilab.autorunner.ui.platform.PermissionController
+import cn.helilab.autorunner.ui.platform.PermissionStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -226,7 +226,7 @@ class AndroidPermissionController(
             installer == "com.xiaomi.market" ||
             installer == "com.google.android.packageinstaller" ||
             installer == "com.android.packageinstaller"
-        if (trustedInstaller && installer != null) return null
+        if (trustedInstaller) return null
         return OemGuidanceStep(
             title = "允许受限设置（Android 13+ 必做）",
             detail = "系统设置 → 应用管理 → AutoRunner → 右上角「⋮」→「允许受限设置」，" +
@@ -326,7 +326,7 @@ class AndroidPermissionController(
             context.startActivity(
                 Intent(fallbackAction).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-        }
+        }.onFailure { }
         refresh()
     }
 

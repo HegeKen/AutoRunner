@@ -23,4 +23,8 @@
 
     <string name="overlay_permission_hint">需要「显示在其他应用上层」权限才能显示悬浮控制面板。</string>
     <string name="battery_hint">请在电池设置中允许 AutoRunner 后台运行，避免长时间循环被系统中断。</string>
+
+    <string name="widget_remote_monitor_label">设备监控</string>
+    <string name="widget_remote_monitor_hint">点按查看设备监控</string>
+    <string name="widget_remote_monitor_description">极简展示另一台设备的状态、轮次与运行时长</string>
 </resources>

@@ -12,11 +12,11 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import cn.helilab.autorunner.R
 import cn.helilab.autorunner.overlay.AutoRunnerOverlayService
-import com.autorunner.core.execution.ComboProgress
-import com.autorunner.core.model.ComboSlotRole
-import com.autorunner.core.model.ExecutionProgress
-import com.autorunner.core.model.ExecutionState
-import com.autorunner.core.util.currentTimeMillis
+import cn.helilab.autorunner.core.execution.ComboProgress
+import cn.helilab.autorunner.core.model.ComboSlotRole
+import cn.helilab.autorunner.core.model.ExecutionProgress
+import cn.helilab.autorunner.core.model.ExecutionState
+import cn.helilab.autorunner.core.util.currentTimeMillis
 import kotlin.math.roundToInt
 
 /**
@@ -240,7 +240,7 @@ object ExecutionNotifications {
         runCatching {
             context.getSystemService(NotificationManager::class.java)
                 ?.cancel(ExecutionFocusIsland.NOTIFICATION_ID)
-        }
+        }.onFailure { }
     }
 
     /** 前台服务启动时使用的通知。 */

@@ -8,15 +8,15 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
-import com.autorunner.core.BuildInfo
-import com.autorunner.core.di.AppContainer
-import com.autorunner.core.execution.ComboSlotProgress
-import com.autorunner.core.model.ExecutionConfig
-import com.autorunner.core.model.ExecutionProgress
-import com.autorunner.core.model.ExecutionReport
-import com.autorunner.core.model.ExecutionState
-import com.autorunner.ui.platform.WebStatusInfo
-import com.autorunner.ui.platform.WebStatusProvider
+import cn.helilab.autorunner.core.BuildInfo
+import cn.helilab.autorunner.core.di.AppContainer
+import cn.helilab.autorunner.core.execution.ComboSlotProgress
+import cn.helilab.autorunner.core.model.ExecutionConfig
+import cn.helilab.autorunner.core.model.ExecutionProgress
+import cn.helilab.autorunner.core.model.ExecutionReport
+import cn.helilab.autorunner.core.model.ExecutionState
+import cn.helilab.autorunner.ui.platform.WebStatusInfo
+import cn.helilab.autorunner.ui.platform.WebStatusProvider
 import java.io.BufferedOutputStream
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
  *   快照里的 `longPollMs` 把这个上限告诉客户端，客户端据此设置读超时。
  *
  * 服务只读，不暴露任何控制接口；是否开启由
- * [com.autorunner.core.model.AppSettings.webStatusEnabled] 决定，本类只观察
+ * [cn.helilab.autorunner.core.model.AppSettings.webStatusEnabled] 决定，本类只观察
  * 设置变化并启停监听。监听绑定 `0.0.0.0` 以便同一局域网内的其他设备访问。
  */
 class StatusWebServer(
@@ -146,7 +146,7 @@ class StatusWebServer(
                 .collect { bumpVersion() }
         }
         // 预热脚本库，避免刚打开页面时列表为空。
-        container.scope.launch { runCatching { container.scriptRepository.refresh() } }
+        container.scope.launch { runCatching { container.scriptRepository.refresh() }.onFailure { } }
 
         container.scope.launch {
             container.settingsRepository.settings
@@ -193,7 +193,7 @@ class StatusWebServer(
         val socket = serverSocket
         serverSocket = null
         if (socket != null) {
-            runCatching { socket.close() }
+            runCatching { socket.close() }.onFailure { }
             acceptThread?.interrupt()
         }
         acceptThread = null
@@ -231,7 +231,7 @@ class StatusWebServer(
                 // break，服务会变成「设置页显示运行中、实际不再接受连接」的半死状态。
                 if (server.isClosed) break
                 Log.w(TAG, "accept failed: ${e.message}")
-                runCatching { Thread.sleep(ACCEPT_RETRY_DELAY_MS) }
+                runCatching { Thread.sleep(ACCEPT_RETRY_DELAY_MS) }.onFailure { }
                 continue
             }
             runCatching {
@@ -242,7 +242,7 @@ class StatusWebServer(
                 }
             }.onFailure {
                 Log.w(TAG, "dispatch failed: ${it.message}")
-                runCatching { client.close() }
+                runCatching { client.close() }.onFailure { }
             }
         }
     }
@@ -544,7 +544,7 @@ class StatusWebServer(
                     }
                 }
             }
-        }
+        }.onFailure { }
         return found
             .sortedBy { (name, _) ->
                 when {

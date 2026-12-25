@@ -95,6 +95,7 @@ val buildRootModule = tasks.register<PackageRootModuleTask>("buildRootModule") {
 android {
     namespace = "cn.helilab.autorunner"
     compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
 
     defaultConfig {
         applicationId = "cn.helilab.autorunner"

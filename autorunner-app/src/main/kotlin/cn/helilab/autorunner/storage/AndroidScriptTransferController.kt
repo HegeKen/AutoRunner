@@ -11,7 +11,7 @@ import androidx.activity.result.ActivityResultCaller
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import cn.helilab.autorunner.AutoRunnerApplication
-import com.autorunner.ui.platform.ScriptTransferController
+import cn.helilab.autorunner.ui.platform.ScriptTransferController
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -199,11 +199,11 @@ class AndroidScriptTransferController(
         runCatching {
             val manager = context.getSystemService(ClipboardManager::class.java)
             manager?.setPrimaryClip(ClipData.newPlainText(label, text))
-        }
+        }.onFailure { }
     }
 
     override fun notify(message: String) {
-        runCatching { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+        runCatching { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }.onFailure { }
     }
 
     private companion object {

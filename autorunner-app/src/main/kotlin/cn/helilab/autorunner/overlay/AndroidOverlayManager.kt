@@ -3,9 +3,9 @@ package cn.helilab.autorunner.overlay
 import android.content.Context
 import android.provider.Settings
 import cn.helilab.autorunner.AppGraph
-import com.autorunner.core.model.ComboConfig
-import com.autorunner.core.platform.OverlayManager
-import com.autorunner.core.platform.OverlayState
+import cn.helilab.autorunner.core.model.ComboConfig
+import cn.helilab.autorunner.core.platform.OverlayManager
+import cn.helilab.autorunner.core.platform.OverlayState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,7 +90,7 @@ class AndroidOverlayManager(
                     .addCategory(android.content.Intent.CATEGORY_HOME)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-        }
+        }.onFailure { }
     }
 
 

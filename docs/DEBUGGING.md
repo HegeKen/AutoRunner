@@ -36,7 +36,7 @@ for D in $(adb devices | awk 'NR>1 && $2=="device"{print $1}'); do
 done
 
 # 改过 applicationId 之后，旧包要显式卸载（否则两个应用并存）
-adb uninstall com.autorunner.app
+adb uninstall cn.helilab.autorunner
 ```
 
 单测（不需要设备，跑在 JVM）：

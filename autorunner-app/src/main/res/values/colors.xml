@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#3482FF</color>
+
+    <!-- 设备监控桌面小部件：浅色卡片，夜间由 values-night 覆盖。 -->
+    <color name="widget_card_background">#F7F7F9</color>
+    <color name="widget_primary_text">#1B1B1F</color>
+    <color name="widget_secondary_text">#77777F</color>
 </resources>

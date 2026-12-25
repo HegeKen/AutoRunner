@@ -3,7 +3,7 @@ package cn.helilab.autorunner.overlay
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import com.autorunner.core.platform.GamepadCalibrationController
+import cn.helilab.autorunner.core.platform.GamepadCalibrationController
 import cn.helilab.autorunner.AppGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +67,6 @@ class AndroidGamepadCalibrationController(
                     .addCategory(Intent.CATEGORY_HOME)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-        }
+        }.onFailure { }
     }
 }

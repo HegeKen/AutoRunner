@@ -4,24 +4,30 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import cn.helilab.autorunner.AutoRunnerApplication
 import cn.helilab.autorunner.overlay.IdleInjectionPassthrough
-import com.autorunner.core.BuildInfo
-import com.autorunner.core.model.ActionStep
-import com.autorunner.core.model.LongPressStep
-import com.autorunner.core.model.MultiTouchStep
-import com.autorunner.core.model.SwipeStep
-import com.autorunner.core.model.TapStep
-import com.autorunner.core.platform.ActionResult
-import com.autorunner.core.platform.RootInputBackend
+import cn.helilab.autorunner.core.BuildInfo
+import cn.helilab.autorunner.core.model.ActionStep
+import cn.helilab.autorunner.core.model.LongPressStep
+import cn.helilab.autorunner.core.model.MultiTouchStep
+import cn.helilab.autorunner.core.model.SwipeStep
+import cn.helilab.autorunner.core.model.TapStep
+import cn.helilab.autorunner.core.platform.ActionResult
+import cn.helilab.autorunner.core.platform.RootInputBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 /**
@@ -30,6 +36,10 @@ import kotlin.math.roundToInt
  * 指令写进 AutoRunner 私有目录下的命令文件（0700，只有本应用与 root 可写），
  * Magisk / KernelSU 模块里的守护进程以 root 读取后调用 `input` 执行，因此绕过了
  * MIUI 对 `INJECT_EVENTS` 与无障碍开关的限制。
+ *
+ * 坐标动作会带一个单调递增的序号；新版守护进程执行完把序号写回 `root_input.ack`，
+ * 让 App 能准确知道注入何时结束（黑屏层按钮窗口据此恢复触摸）。旧版守护进程
+ * 不认识序号，退回到「动作时长 + 余量」的估算方式。
  *
  * 模块是否就绪以 `/data/local/tmp/autorunner_root/mode` 为准：该目录由模块以 root
  * 创建（0755），普通应用只能读、无法伪造。
@@ -42,6 +52,19 @@ class AndroidRootInputBackend(
 
     private val marker = File(MARKER_DIR, "mode")
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    /** 守护进程执行完命令后写回序号的回执文件。 */
+    private val ackFile = File(context.filesDir, ACK_FILE)
+
+    /** 命令序号：单调递增，用来确认「这一条」命令已经执行完。 */
+    private val ackSequence = AtomicLong()
+
+    /** 串行化回执能力探测，组合运行的两个执行器不会重复探测。 */
+    private val ackLock = Mutex()
+
+    /** 守护进程是否支持完成回执；`null` 表示尚未探测。 */
+    @Volatile
+    private var ackSupported: Boolean? = null
 
     /** root 管理器（Magisk/KernelSU）已授权本应用时为 true。 */
     @Volatile
@@ -116,12 +139,82 @@ class AndroidRootInputBackend(
             is MultiTouchStep -> return ActionResult.Unsupported("Root 注入暂不支持多点触控")
             else -> return ActionResult.Unsupported("Root 注入不支持该动作")
         }
-        // 注入前让黑屏层的媒体按钮窗口临时不可触摸，否则落在按钮矩形上的点击
-        // 会被悬浮窗截获。文件桥由守护进程轮询后执行，返回时还不知道注入时刻，
-        // 因此按「动作时长 + 余量」延迟恢复。
-        IdleInjectionPassthrough.holdForInjection(durationMs)
-        // 模块在 → 走文件桥（最快，无 su 开销）；否则直接 su 调 input。
-        return if (moduleInstalled) write(line) else execSu(line)
+        // 注入期间黑屏层的控制按钮窗口必须让出触摸，否则落在按钮矩形上的点击
+        // 会被悬浮窗截获，甚至触发暂停 / 退出熄屏。
+        if (!moduleInstalled) {
+            // su 会阻塞到 `input` 把事件注入完毕，结束后即可恢复。
+            IdleInjectionPassthrough.beginInjection()
+            return try {
+                execSu(line)
+            } finally {
+                IdleInjectionPassthrough.endInjection()
+            }
+        }
+        if (!supportsInjectionAck()) {
+            // 旧版守护进程不认识序号：只能按「动作时长 + 余量」估算注入结束。
+            IdleInjectionPassthrough.holdForInjection(durationMs)
+            return write(line)
+        }
+        return injectWithAck(line, durationMs)
+    }
+
+    /**
+     * 新版守护进程执行完一条带序号的命令后，会把序号写回 ack 文件。
+     *
+     * 首次坐标注入前用一条 `ping` 探测：新版立即回写，旧版只会记一条
+     * unknown command。结果缓存，之后不再产生额外等待。
+     */
+    private suspend fun supportsInjectionAck(): Boolean {
+        ackSupported?.let { return it }
+        return ackLock.withLock {
+            ackSupported?.let { return@withLock it }
+            val supported = withContext(Dispatchers.IO) {
+                runCatching { ackFile.delete() }.onFailure { }
+                if (!write(ACK_PING).isSuccess) return@withContext false
+                val deadline = SystemClock.uptimeMillis() + ACK_PROBE_TIMEOUT_MS
+                while (SystemClock.uptimeMillis() < deadline) {
+                    val text = runCatching { ackFile.readText().trim() }.getOrNull()
+                    if (text == ACK_PING) return@withContext true
+                    delay(ACK_POLL_MS)
+                }
+                false
+            }
+            ackSupported = supported
+            Log.i(
+                AutoRunnerApplication.TAG,
+                "root bridge ack ${if (supported) "enabled" else "unsupported (module needs update)"}",
+            )
+            supported
+        }
+    }
+
+    /** 文件桥注入：等守护进程回写序号后再恢复按钮触摸，完成时间不再靠猜。 */
+    private suspend fun injectWithAck(line: String, durationMs: Long): ActionResult {
+        val sequence = ackSequence.incrementAndGet()
+        IdleInjectionPassthrough.beginInjection()
+        val written = write("$line $sequence")
+        if (!written.isSuccess) {
+            IdleInjectionPassthrough.endInjection()
+            return written
+        }
+        withContext(Dispatchers.IO) {
+            val deadline = SystemClock.uptimeMillis() +
+                durationMs.coerceAtLeast(0L) + ACK_WAIT_MARGIN_MS
+            var acked = false
+            while (SystemClock.uptimeMillis() < deadline) {
+                val value = runCatching { ackFile.readText().trim().toLongOrNull() }.getOrNull()
+                if (value != null && value >= sequence) {
+                    acked = true
+                    break
+                }
+                delay(ACK_POLL_MS)
+            }
+            if (!acked) {
+                Log.w(AutoRunnerApplication.TAG, "root bridge ack timeout for seq=$sequence")
+            }
+        }
+        IdleInjectionPassthrough.endInjection()
+        return ActionResult.Success
     }
 
     /** 把协议行转换成 `input` 的子命令。 */
@@ -256,12 +349,26 @@ class AndroidRootInputBackend(
             FileOutputStream(File(context.filesDir, "root_probe.txt"), true).use { out ->
                 out.write((line + "\n").toByteArray())
             }
-        }
+        }.onFailure { }
     }
 
     companion object {
         const val MARKER_DIR = "/data/local/tmp/autorunner_root"
         const val COMMAND_FILE = "root_input.cmd"
+
+        /** 命令回执文件：守护进程执行完一条带序号的命令后把序号写进来。 */
+        private const val ACK_FILE = "root_input.ack"
+
+        /** 探测回执能力的命令；新版守护进程会把它原样写回 ack 文件。 */
+        private const val ACK_PING = "ping"
+
+        /** 探测等待上限：覆盖守护进程 0.2s 轮询与 shell 启动开销。 */
+        private const val ACK_PROBE_TIMEOUT_MS = 1_200L
+
+        /** 等待一次命令回执的余量（不含动作本身的时长）。 */
+        private const val ACK_WAIT_MARGIN_MS = 2_000L
+
+        private const val ACK_POLL_MS = 25L
 
         /** 内置模块（assets）与导出后的文件名；版本与内置模块一致。 */
         const val MODULE_ASSET = "autorunner_root.zip"

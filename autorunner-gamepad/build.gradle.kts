@@ -8,9 +8,13 @@ plugins {
 kotlin {
     jvmToolchain(libs.versions.jdk.get().toInt())
 
-    androidLibrary {
-        namespace = "com.autorunner.gamepad"
-        compileSdk = libs.versions.compileSdk.get().toInt()
+    android {
+        namespace = "cn.helilab.autorunner.gamepad"
+        compileSdk {
+            version = release(libs.versions.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+        }
         minSdk = libs.versions.minSdk.get().toInt()
         compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
         withHostTest { }

@@ -69,7 +69,7 @@ class CalibrationPassthroughWindow(
     fun remove() {
         val current = view ?: return
         view = null
-        runCatching { windowManager?.removeViewImmediate(current) }
+        runCatching { windowManager?.removeViewImmediate(current) }.onFailure { }
     }
 
     private fun dp(value: Float): Float = value * context.resources.displayMetrics.density

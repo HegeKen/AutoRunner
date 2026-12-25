@@ -20,6 +20,8 @@ import android.view.View
 import android.view.WindowManager
 import cn.helilab.autorunner.AutoRunnerApplication
 import cn.helilab.autorunner.notification.IdleMediaState
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /** 黑屏挂机层上可点按的媒体动作。 */
@@ -96,7 +98,7 @@ internal class IdleMediaControlWindow(
         val current = view ?: return
         view = null
         layoutParams = null
-        runCatching { windowManager?.removeViewImmediate(current) }
+        runCatching { windowManager?.removeViewImmediate(current) }.onFailure { }
     }
 
     /** 跟随滚动文字块移动；位置按像素变化逐帧提交。 */
@@ -113,7 +115,7 @@ internal class IdleMediaControlWindow(
         // updateViewLayout 开销可以接受，必须与面板同帧更新。
         params.x = x
         params.y = y
-        runCatching { windowManager?.updateViewLayout(control, params) }
+        runCatching { windowManager?.updateViewLayout(control, params) }.onFailure { }
     }
 
     /**
@@ -133,7 +135,7 @@ internal class IdleMediaControlWindow(
         }
         if (flags == params.flags) return
         params.flags = flags
-        runCatching { windowManager?.updateViewLayout(control, params) }
+        runCatching { windowManager?.updateViewLayout(control, params) }.onFailure { }
     }
 
     private fun buildLayoutParams(): WindowManager.LayoutParams =
@@ -330,6 +332,13 @@ internal class IdleMediaControlView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // 注入期间到达本窗口的触摸一律视为脚本输入：窗口本应已让出触摸，
+        // 这里兜底处理标志尚未生效的瞬间，避免脚本误触控制按钮。
+        if (IdleInjectionPassthrough.isHolding) {
+            pressedIndex = -1
+            invalidate()
+            return false
+        }
         val index = buttonAt(event.x, event.y)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -495,38 +504,55 @@ internal class IdleMediaControlView(
  *
  * 黑屏层的媒体按钮与任务控制按钮窗口是可触摸的悬浮层，注入的点击只要落在
  * 按钮矩形上就会被它们消费，无法穿透到下层应用。两条注入路径（无障碍
- * `dispatchGesture` 与 Root `input`）在注入前调用 [holdForInjection]，把按钮窗口
- * 临时设为不可触摸，注入结束后自动恢复，真实手指仍可点按按钮。
+ * `dispatchGesture` 与 Root `input`）在注入前调用 [beginInjection]，把按钮窗口
+ * 临时设为不可触摸，注入完成后调用 [endInjection] 恢复，真实手指仍可点按按钮。
  *
- * 让行截止时间取所有请求的最大值，重叠注入不会提前恢复；[bind] 由
+ * 「完成」由注入路径回执，而不是按固定时长猜：
+ * * 无障碍 `dispatchGesture` 在手势回调返回后结束；
+ * * Root 文件桥由守护进程执行完命令后回写序号（`root_input.ack`）；
+ * * `su -c input` 本身会阻塞到注入完成。
+ * 只有不认识回执的旧版守护进程才退回 [holdForInjection] 的固定时长让行。
+ *
+ * 重叠注入用计数管理，任意一段注入未结束都不会提前恢复；[bind] 由
  * [IdleScreenOverlay] 在显示期间登记，黑屏层收起后不再有窗口需要让行。
  */
 internal object IdleInjectionPassthrough {
 
-    /**
-     * 一次注入的固定余量：覆盖 `dispatchGesture` 的派发 / 回调延迟、
-     * Root 文件桥最多 0.2s 的轮询间隔以及 `input` 进程的启动开销。
-     */
-    private const val SETTLE_MARGIN_MS = 600L
+    /** 收到完成回执后的短暂余量，等输入系统把这一串事件的派发收尾。 */
+    private const val SETTLE_MARGIN_MS = 180L
+
+    /** 旧版守护进程的固定让行余量：覆盖文件桥轮询与 `input` 进程启动开销。 */
+    private const val LEGACY_HOLD_MARGIN_MS = 900L
+
+    /** 回执丢失时的兜底上限，避免按钮窗口永久不可点。 */
+    private const val MAX_HOLD_MS = 15_000L
+
+    /** 子线程调用 [beginInjection] 时等待主线程应用标志的上限。 */
+    private const val MAIN_THREAD_TIMEOUT_MS = 2_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** 当前黑屏层登记的回调；黑屏层同一时刻只会有一个。 */
     private var listener: ((Boolean) -> Unit)? = null
 
-    /** 让行截止时刻（uptimeMillis）；0 表示按钮窗口保持可触摸。 */
-    private var holdUntil = 0L
+    /** 尚未收到完成回执的注入数量。 */
+    private var activeInjections = 0
 
-    private val releaseRunnable = object : Runnable {
-        override fun run() {
-            val remaining = holdUntil - SystemClock.uptimeMillis()
-            if (remaining > 0L) {
-                mainHandler.postDelayed(this, remaining)
-                return
-            }
-            holdUntil = 0L
-            listener?.invoke(false)
-        }
+    /** 按钮窗口当前是否已让出触摸。 */
+    private var holding = false
+
+    /** 是否正处于脚本注入期间；按钮视图用它兜底过滤注入事件。 */
+    val isHolding: Boolean get() = holding
+
+    /** 回执之后延迟恢复触摸。 */
+    private val settleRunnable = Runnable {
+        if (activeInjections == 0) applyHolding(false)
+    }
+
+    /** 兜底：任何一段注入的回执都没到达时强制恢复。 */
+    private val expireRunnable = Runnable {
+        activeInjections = 0
+        applyHolding(false)
     }
 
     /** 登记 / 撤销黑屏层的回调；登记时同步一次当前状态，避免新窗口带着旧标志出现。 */
@@ -546,33 +572,63 @@ internal object IdleInjectionPassthrough {
     }
 
     /**
-     * 申请让行，时长 = 动作本身时长 + [SETTLE_MARGIN_MS]。
+     * 标记一段注入开始，按钮窗口立即让出触摸。
      *
-     * 在主线程调用时会同步完成窗口标志更新（`updateViewLayout` 是同步 binder
-     * 调用），保证手势派发前 WMS 已经应用 `FLAG_NOT_TOUCHABLE`。
+     * 在子线程调用时会阻塞到主线程完成 `updateViewLayout`（同步 binder），
+     * 保证注入的第一个事件到达前 WMS 已经应用 `FLAG_NOT_TOUCHABLE`。
+     */
+    fun beginInjection() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            applyBegin()
+        } else {
+            val latch = CountDownLatch(1)
+            mainHandler.post {
+                applyBegin()
+                latch.countDown()
+            }
+            runCatching { latch.await(MAIN_THREAD_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.onFailure { }
+        }
+    }
+
+    /** 一段注入的触摸流已经结束：等 [SETTLE_MARGIN_MS] 后恢复触摸。 */
+    fun endInjection() {
+        mainHandler.post {
+            if (activeInjections > 0) activeInjections--
+            if (activeInjections == 0) {
+                mainHandler.removeCallbacks(expireRunnable)
+                mainHandler.removeCallbacks(settleRunnable)
+                mainHandler.postDelayed(settleRunnable, SETTLE_MARGIN_MS)
+            }
+        }
+    }
+
+    /**
+     * 旧版 Root 守护进程没有完成回执时的兼容让行：固定「动作时长 + 余量」。
      */
     fun holdForInjection(actionDurationMs: Long) {
-        val duration = actionDurationMs.coerceAtLeast(0L) + SETTLE_MARGIN_MS
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            applyHold(duration)
-        } else {
-            mainHandler.post { applyHold(duration) }
-        }
+        beginInjection()
+        mainHandler.postDelayed(
+            { endInjection() },
+            actionDurationMs.coerceAtLeast(0L) + LEGACY_HOLD_MARGIN_MS,
+        )
     }
 
     private fun applyBind(callback: ((Boolean) -> Unit)?) {
         listener = callback
-        callback?.invoke(holdUntil > SystemClock.uptimeMillis())
+        callback?.invoke(holding)
     }
 
-    private fun applyHold(durationMs: Long) {
-        val until = SystemClock.uptimeMillis() + durationMs
-        if (until > holdUntil) holdUntil = until
-        mainHandler.removeCallbacks(releaseRunnable)
-        mainHandler.postDelayed(
-            releaseRunnable,
-            (holdUntil - SystemClock.uptimeMillis()).coerceAtLeast(0L),
-        )
-        listener?.invoke(true)
+    private fun applyBegin() {
+        activeInjections++
+        mainHandler.removeCallbacks(settleRunnable)
+        mainHandler.removeCallbacks(expireRunnable)
+        mainHandler.postDelayed(expireRunnable, MAX_HOLD_MS)
+        applyHolding(true)
+    }
+
+    private fun applyHolding(value: Boolean) {
+        if (holding == value) return
+        holding = value
+        listener?.invoke(value)
     }
 }

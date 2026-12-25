@@ -20,12 +20,12 @@ import cn.helilab.autorunner.notification.FocusNotification
 import cn.helilab.autorunner.notification.FocusNotificationFeed
 import cn.helilab.autorunner.notification.IdleNotification
 import cn.helilab.autorunner.notification.IdleNotificationFeed
-import com.autorunner.core.execution.ComboExecution
-import com.autorunner.core.execution.ComboScriptSlot
-import com.autorunner.core.model.ComboSlotRole
-import com.autorunner.core.model.ExecutionConfig
-import com.autorunner.core.model.ExecutionMode
-import com.autorunner.core.model.FailureStrategy
+import cn.helilab.autorunner.core.execution.ComboExecution
+import cn.helilab.autorunner.core.execution.ComboScriptSlot
+import cn.helilab.autorunner.core.model.ComboSlotRole
+import cn.helilab.autorunner.core.model.ExecutionConfig
+import cn.helilab.autorunner.core.model.ExecutionMode
+import cn.helilab.autorunner.core.model.FailureStrategy
 import kotlinx.coroutines.launch
 
 /**
@@ -81,7 +81,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
                     }
                     // 镜像脚本库的 ▶ 按钮：走 view model，以便套用
                     // 脚本自身的执行配置块。
-                    val execution = com.autorunner.ui.viewmodel.ExecutionViewModel(container)
+                    val execution = cn.helilab.autorunner.ui.viewmodel.ExecutionViewModel(container)
                     execution.refreshScripts()
                     execution.start(scriptId)
                     // start() 会异步解析脚本；稍等片刻，让日志
@@ -201,7 +201,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
                 val y = intent.getStringExtra("y")?.toFloatOrNull() ?: 0f
                 container.scope.launch {
                     val result = container.accessibilityController.perform(
-                        com.autorunner.core.model.TapStep(x = x, y = y),
+                        cn.helilab.autorunner.core.model.TapStep(x = x, y = y),
                     )
                     Log.i(AutoRunnerApplication.TAG, "debug tap ($x, $y) -> $result")
                 }
@@ -268,13 +268,13 @@ class DebugCommandReceiver : BroadcastReceiver() {
                         .contains(context.packageName)
                 }.getOrDefault(false)
                 // Android 15+ 未授予该 appop 时，短信 / 验证码等敏感通知的正文会被系统清空。
-                // unsafeCheckOpNoThrow 是 API 29 才有的方法，旧系统上直接返回 null。
+                // checkOpNoThrow 是 API 19 起就有的方法，旧系统上直接返回 null。
                 val sensitiveAllowed = if (android.os.Build.VERSION.SDK_INT >=
                     android.os.Build.VERSION_CODES.Q
                 ) {
                     runCatching {
                         context.getSystemService(android.app.AppOpsManager::class.java)
-                            ?.unsafeCheckOpNoThrow(
+                            ?.checkOpNoThrow(
                                 "android:receive_sensitive_notifications",
                                 android.os.Process.myUid(),
                                 context.packageName,
