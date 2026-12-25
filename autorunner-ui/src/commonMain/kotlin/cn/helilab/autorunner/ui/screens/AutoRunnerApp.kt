@@ -314,6 +314,9 @@ fun AutoRunnerApp(
                         selectedIndex = Destination.topLevel.indexOf(destination).coerceAtLeast(0),
                         onSelect = { index -> navigate(Destination.topLevel[index]) },
                         backdrop = backdrop,
+                        // MIUIX 底栏默认贴满屏宽，两端只有 2dp 余量，视觉上过宽；
+                        // 收进与页面内容一致的左右边距，胶囊边缘与卡片对齐。
+                        modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
                     )
                 }
             },
@@ -457,7 +460,10 @@ fun AutoRunnerApp(
                     .fillMaxSize()
                     .layerBackdrop(backdrop)
                     .background(MiuixTheme.colorScheme.surface)
-                    .padding(padding)
+                    // 只消费顶栏高度：底部导航是悬浮玻璃胶囊，内容需要一直铺到屏幕底边，
+                    // 从胶囊下方穿过（玻璃才能采样到真实内容，卡片也不会在导航栏上沿被硬截断）。
+                    // 各页面滚动容器自己留出底部清除区（约 96dp），保证最后一项能滚到胶囊之上。
+                    .padding(top = padding.calculateTopPadding())
                     .then(
                         if (windowSize.useNavigationRail) {
                             Modifier.railContentClearance(railState)

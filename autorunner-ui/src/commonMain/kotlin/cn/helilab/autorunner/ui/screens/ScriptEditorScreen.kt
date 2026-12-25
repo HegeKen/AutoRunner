@@ -637,7 +637,11 @@ private fun EditorDetailPane(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 8.dp),
+            .padding(
+                top = 8.dp,
+                // 窄屏底部有悬浮导航胶囊，内容铺到屏幕底边后需要自行留出清除区。
+                bottom = if (windowSize.useNavigationRail) 8.dp else 96.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(Dimens.CardSpacing),
     ) {
         if (showBackToList) {

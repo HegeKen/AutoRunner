@@ -248,8 +248,8 @@ fun SettingsScreen(
                         .fillMaxHeight()
                         .overScrollVertical()
                         .verticalScroll(rememberScrollState())
-                        // 底部留出与屏幕边距等宽的呼吸位：外层 Scaffold 的 padding
-                        // 只让内容避开底部 tab，最后一项仍会紧贴 tab 上沿。
+                        // 底部留出悬浮导航胶囊的清除区 + 屏幕边距的呼吸位：
+                        // 外壳不消费底栏高度，内容从胶囊下方穿过，最后一项需能滚到胶囊之上。
                         // 分类落地页与二级页共用本 Column，一次覆盖两种页面。
                         .padding(
                             start = Dimens.ScreenPadding,
